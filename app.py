@@ -95,7 +95,7 @@ def to_excel(sheets: dict[str, pd.DataFrame]) -> bytes:
 # ----------------------------------------------------------------------------
 # sidebar: input + settings
 # ----------------------------------------------------------------------------
-st.sidebar.title("🧫 OD600 growth analyser")
+st.sidebar.title("OD600 growth analyser")
 up = st.sidebar.file_uploader(
     "Upload plate-reader export", type=["xlsx", "xls", "csv"],
     help="Tecan Spark/Infinite kinetic export, or any sheet with a 'Time' column and well columns (A1, A2 …).",
