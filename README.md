@@ -1,22 +1,10 @@
 # Yeast growth-curve analyser (OD600)
 
-A Python web app (Streamlit) that reads a plate-reader OD600 time course from Excel
+A website that reads a plate-reader OD600 time course from Excel
 and calculates growth parameters for every well and every sample.
 
-## Run it
+Available at: https://yeast-growth-analyser.streamlit.app
 
-```bash
-pip install -r requirements.txt
-streamlit run app.py
-```
-
-The browser opens at http://localhost:8501. Upload your `.xlsx` in the sidebar,
-or leave "Use example data" switched on to see the bundled example
-(`example_data/example_OD600_timecourse.xlsx`, a Tecan Spark export).
-
-To share it with the lab, deploy the folder to Streamlit Community Cloud
-(free, from a GitHub repo), or run it on a lab server with
-`streamlit run app.py --server.address 0.0.0.0`.
 
 ## Input format
 
@@ -51,16 +39,3 @@ To share it with the lab, deploy the folder to Streamlit Community Cloud
 
 All thresholds can be changed in the sidebar. Plate-reader OD becomes non-linear
 above about OD 1, so keep the upper fit limit inside your reader's linear range.
-
-## Files
-
-* `app.py` – the web interface
-* `growth.py` – parsing and analysis; usable on its own in scripts or notebooks:
-
-```python
-from growth import read_plate_file, blank_correct, analyse_plate, Settings
-data = read_plate_file("run.xlsx")
-s = Settings()
-bc = blank_correct(data.od, ["B6"], s)
-results = analyse_plate(bc, s, [w for w in bc.columns if w != "B6"])
-```
