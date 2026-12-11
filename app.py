@@ -22,6 +22,8 @@ from growth import (
 
 APP_DIR = Path(__file__).parent
 EXAMPLE = APP_DIR / "example_data" / "example_OD600_timecourse.xlsx"
+EXAMPLE_LAYOUT = APP_DIR / "example_data" / "example_layout.csv"
+# Example plate: G1-G4 = design group; pSyn-GFP has two clones per group (same name = replicates).
 
 # Categorical palette, fixed order (validated light-mode steps)
 PALETTE = ["#257de0", "#f47230", "#00b894", "#f2a600", "#ee7fac", "#008a17", "#6a4ce2", "#ec4647"]
@@ -67,6 +69,21 @@ def default_layout(wells, blanks):
     return grid
 
 
+def read_layout_csv(src, wells) -> pd.DataFrame | None:
+    """Read a plate-layout CSV (rows A, B, ... as index; columns 1, 2, ...) into the editor grid."""
+    try:
+        df = pd.read_csv(src, index_col=0, dtype=str).fillna("")
+    except Exception:  # noqa: BLE001
+        return None
+    df.index = df.index.astype(str).str.strip().str.upper()
+    df.columns = [str(c).strip() for c in df.columns]
+    grid = default_layout(wells, [])
+    for w in wells:
+        if w[0] in df.index and w[1:] in df.columns:
+            grid.loc[w[0], w[1:]] = str(df.loc[w[0], w[1:]]).strip()
+    return grid
+
+
 def layout_from_grid(grid: pd.DataFrame, wells) -> dict[str, str]:
     out = {}
     for w in wells:
@@ -95,7 +112,7 @@ def to_excel(sheets: dict[str, pd.DataFrame]) -> bytes:
 # ----------------------------------------------------------------------------
 # sidebar: input + settings
 # ----------------------------------------------------------------------------
-st.sidebar.title("OD600 growth analyser")
+st.sidebar.title("🧫 OD600 growth analyser")
 up = st.sidebar.file_uploader(
     "Upload plate-reader export", type=["xlsx", "xls", "csv"],
     help="Tecan Spark/Infinite kinetic export, or any sheet with a 'Time' column and well columns (A1, A2 …).",
@@ -185,10 +202,20 @@ with tab_layout:
     )
     key = f"layout_{file_id}"
     if key not in st.session_state:
-        st.session_state[key] = default_layout(all_wells, suggest_blanks(od_raw))
-        sb = suggest_blanks(od_raw)
-        if sb:
-            st.session_state[f"{key}_msg"] = f"Auto-detected as blank (no growth): {', '.join(sb)}"
+        example_grid = None
+        if EXAMPLE.exists() and EXAMPLE_LAYOUT.exists() \
+                and hashlib.md5(EXAMPLE.read_bytes()).hexdigest()[:10] == file_id:
+            example_grid = read_layout_csv(EXAMPLE_LAYOUT, all_wells)
+        if example_grid is not None:
+            st.session_state[key] = example_grid
+            st.session_state[f"{key}_msg"] = (
+                "Example layout loaded: G1–G4 = design groups. The two pSyn-GFP clones of each group "
+                "share one name, so they are pooled as replicates. BY4741 and YDK901 are background controls.")
+        else:
+            st.session_state[key] = default_layout(all_wells, suggest_blanks(od_raw))
+            sb = suggest_blanks(od_raw)
+            if sb:
+                st.session_state[f"{key}_msg"] = f"Auto-detected as blank (no growth): {', '.join(sb)}"
     if msg := st.session_state.get(f"{key}_msg"):
         st.info(msg)
 
@@ -208,6 +235,20 @@ with tab_layout:
         if st.button("Reset layout"):
             del st.session_state[key]
             st.rerun()
+        st.markdown("**Save / load layout**")
+        st.download_button("⬇️ Layout as CSV", st.session_state[key].to_csv().encode(),
+                           file_name="plate_layout.csv", mime="text/csv")
+        lay_up = st.file_uploader("Load layout CSV", type=["csv"], key=f"layup_{file_id}",
+                                  label_visibility="collapsed")
+        if lay_up is not None and st.session_state.get(f"{key}_loaded") != lay_up.file_id:
+            g = read_layout_csv(lay_up, all_wells)
+            if g is None:
+                st.error("Could not read that layout file.")
+            else:
+                st.session_state[key] = g
+                st.session_state[f"{key}_loaded"] = lay_up.file_id
+                st.session_state.pop(f"{key}_msg", None)
+                st.rerun()
     with cA:
         grid = st.data_editor(st.session_state[key], width="stretch", key=f"editor_{file_id}")
 
